@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>POJOK EXP Scanner</title>
+<style>
+:root{color-scheme:dark;font-family:Arial,sans-serif;background:#07101f;color:#eef4ff}*{box-sizing:border-box}body{margin:0;padding:18px;background:radial-gradient(circle at top,#18365b,#07101f 60%);min-height:100vh}.wrap{max-width:560px;margin:auto}.brand{font-weight:800;letter-spacing:.08em;color:#69d5ff;font-size:13px}.panel{margin-top:14px;padding:16px;border:1px solid #29476b;border-radius:18px;background:#101d31;box-shadow:0 16px 40px #0006}h1{font-size:22px;margin:8px 0}.muted{color:#a9bad0;font-size:14px;line-height:1.5}video{width:100%;max-height:58vh;object-fit:cover;background:#02060d;border-radius:14px;margin-top:14px}.btn{width:100%;border:0;border-radius:12px;padding:14px;margin-top:10px;font-weight:700;font-size:15px;background:#31b9e8;color:#06121f}.btn.secondary{background:#263b58;color:#eaf4ff}.status{margin-top:12px;padding:12px;border-radius:10px;background:#172a43;color:#cdeaff;font-size:14px;line-height:1.5}.hidden{display:none}
+</style></head>
+<body><main class="wrap"><div class="brand">POJOK EXP • SMART EXPIRY MANAGEMENT SYSTEM</div><section class="panel"><h1>Barcode Scanner</h1><div class="muted">Arahkan barcode ke kamera belakang. Setelah terbaca, hasil akan dikirim otomatis ke POJOK EXP.</div><video id="video" playsinline muted></video><div id="status" class="status">Menyiapkan kamera…</div><button id="start" class="btn">Aktifkan Kamera</button><button id="stop" class="btn secondary">Stop Kamera</button></section></main>
+<script>
+const token=new URLSearchParams(location.search).get('token');
+const video=document.getElementById('video'),statusBox=document.getElementById('status');
+let stream=null,reader=null,active=false,detector=null;
+function status(t){statusBox.textContent=t}
+function send(code){if(!code||!window.opener){status('Jendela POJOK EXP tidak ditemukan. Tutup tab ini dan buka scanner dari tombol POJOK EXP.');return;}stop();window.opener.postMessage({type:'POJOK_EXP_BARCODE',token,barcode:String(code)},'*');status('Barcode '+code+' berhasil dikirim. Tab scanner akan ditutup.');setTimeout(()=>window.close(),700)}
+async function loadZXing(){if(window.ZXing?.BrowserMultiFormatReader)return;await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('Library scanner gagal dimuat. Periksa internet.'));document.head.appendChild(s)});}
+async function start(){if(active)return;try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Browser tidak menyediakan akses kamera. Gunakan Chrome/Edge terbaru melalui HTTPS.');stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});video.srcObject=stream;await video.play();active=true;status('Kamera aktif. Arahkan barcode ke dalam bingkai.');if('BarcodeDetector'in window){try{detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code']});const tick=async()=>{if(!active)return;try{const found=await detector.detect(video);if(found.length){send(found[0].rawValue);return}}catch(e){}if(active)setTimeout(tick,220)};tick();return}catch(e){detector=null}}
+await loadZXing();reader=new ZXing.BrowserMultiFormatReader();reader.decodeFromVideoDevice(undefined,video,(result)=>{if(result&&active)send(result.getText())});
+}catch(e){stop();let msg=e?.message||String(e);if(e?.name==='NotAllowedError'||e?.name==='PermissionDeniedError')msg='Izin kamera ditolak. Izinkan Camera untuk halaman scanner ini melalui ikon gembok/pengaturan situs, lalu muat ulang.';else if(e?.name==='NotFoundError')msg='Kamera tidak ditemukan.';else if(e?.name==='NotReadableError')msg='Kamera sedang digunakan aplikasi lain.';status('Kamera belum bisa digunakan: '+msg);}}
+function stop(){active=false;if(reader){try{reader.reset()}catch(e){}reader=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;}
+document.getElementById('start').addEventListener('click',start);document.getElementById('stop').addEventListener('click',()=>{stop();status('Kamera dihentikan.')});
+if(!token){status('Token sesi tidak ditemukan. Buka scanner melalui tombol Buka Kamera di POJOK EXP.');}else{setTimeout(start,150);}
+</script></body></html>
